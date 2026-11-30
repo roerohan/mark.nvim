@@ -36,7 +36,7 @@ export class MarkdownPreviewApp {
   // State
   private currentTheme: Theme;
   private currentThemeIndex: number = 0;
-  private syntaxStyle: SyntaxStyle;
+  private syntaxStyle!: SyntaxStyle;
   private concealEnabled: boolean = true;
   private showingHelp: boolean = false;
   
@@ -68,7 +68,6 @@ export class MarkdownPreviewApp {
       exitOnCtrlC: config.exitOnCtrlC ?? true,
       useAlternateScreen: config.useAlternateScreen ?? true,
     };
-    this.syntaxStyle = createSyntaxStyle(this.currentTheme);
   }
 
   /**
@@ -80,10 +79,11 @@ export class MarkdownPreviewApp {
     this.renderer = await createCliRenderer({
       exitOnCtrlC: this.config.exitOnCtrlC,
       targetFps: this.config.targetFps,
-      useAlternateScreen: this.config.useAlternateScreen,
+      screenMode: this.config.useAlternateScreen ? 'alternate-screen' : 'main-screen',
       backgroundColor: this.config.backgroundColor,
     });
 
+    this.syntaxStyle = createSyntaxStyle(this.renderer.nativeScene, this.currentTheme);
     this.renderer.start();
 
     await this.loadContent();
@@ -279,7 +279,7 @@ Other:
   private setupKeyboard(): void {
     if (!this.renderer) return;
 
-    this.keyboardHandler = (key: ParsedKey) => {
+    this.keyboardHandler = async (key: ParsedKey) => {
       // Toggle help modal
       if (key.raw === '?' && !key.ctrl && !key.meta) {
         this.toggleHelp();
@@ -291,7 +291,9 @@ Other:
 
       // Exit on ESC
       if (key.name === 'escape') {
+        const renderer = this.renderer;
         this.destroy();
+        await renderer?.closed;
         process.exit(0);
       }
       
@@ -354,11 +356,13 @@ Other:
     }
     
     // Update syntax style
-    this.syntaxStyle = createSyntaxStyle(this.currentTheme);
-    
+    const previousStyle = this.syntaxStyle;
+    this.syntaxStyle = createSyntaxStyle(this.renderer!.nativeScene, this.currentTheme);
+
     if (this.markdownDisplay) {
       this.markdownDisplay.syntaxStyle = this.syntaxStyle;
     }
+    previousStyle.destroy();
     
     if (this.scrollBox) {
       this.scrollBox.title = this.currentTheme.name;
@@ -514,6 +518,9 @@ Other:
     this.scrollBox = null;
     this.markdownDisplay = null;
     this.statusText = null;
+
+    // Release renderer-owned syntax styles before destroying their resource context.
+    this.syntaxStyle?.destroy();
 
     // Destroy renderer
     if (this.renderer) {
