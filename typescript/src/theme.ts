@@ -1,6 +1,6 @@
 // Theme and syntax highlighting configuration
 
-import { SyntaxStyle, parseColor } from '@opentui/core';
+import { SyntaxStyle, parseColor, type NativeResourceOwner, type StyleDefinitionInput } from '@opentui/core';
 
 /**
  * Theme configuration
@@ -8,7 +8,7 @@ import { SyntaxStyle, parseColor } from '@opentui/core';
 export interface Theme {
   name: string;
   bg: string;
-  styles: Record<string, any>;
+  styles: Record<string, StyleDefinitionInput>;
 }
 
 /**
@@ -180,8 +180,8 @@ export const THEMES = [GITHUB_DARK_THEME, MONOKAI_THEME, NORD_THEME, ORNG_THEME]
 /**
  * Create syntax style from theme
  */
-export function createSyntaxStyle(theme: Theme = GITHUB_DARK_THEME): SyntaxStyle {
-  return SyntaxStyle.fromStyles(theme.styles);
+export function createSyntaxStyle(owner: NativeResourceOwner, theme: Theme = GITHUB_DARK_THEME): SyntaxStyle {
+  return SyntaxStyle.fromStyles(theme.styles, owner);
 }
 
 /**
